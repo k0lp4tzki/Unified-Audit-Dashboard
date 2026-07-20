@@ -90,27 +90,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login</title>
-    <link rel="stylesheet" href="loginstyle.css"> <!-- Dein CSS-Styling für Buttons und Inputs -->
+    <title>Unified Audit Dashboard — Login</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="loginstyle.css">
 </head>
 <body>
     <div class="title-container">
-                <img src="resources/login_logo.jpg" alt="Logo" class="logo-img">
-
-    <?php if (!empty($error)): ?>
-        <p style="color:red;"><?php echo htmlspecialchars($error); ?></p>
-    <?php endif; ?>
-    <form method="post">
-        <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
-
-        <label for="username">Benutzername:</label>
-        <input type="text" id="username" name="username" required class="filterInput"><br>
-
-        <label for="password">Passwort:</label>
-        <input type="password" id="password" name="password" required class="filterInput"><br>
-
-        <button type="submit" class="btn-collapse">Login</button>
-    </form></div>
+        <img src="resources/login_logo.jpg" alt="Logo" class="logo-img">
+        <?php if (!empty($error)): ?>
+            <p class="error-message"><?php echo htmlspecialchars($error); ?></p>
+        <?php endif; ?>
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" required autocomplete="username">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" required autocomplete="current-password">
+            <button type="submit" class="btn-collapse">Login</button>
+        </form>
+    </div>
 </body>
 </html>
 

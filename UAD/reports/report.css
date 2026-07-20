@@ -1,29 +1,80 @@
+:root {
+  --ink: #1b2430;
+  --ink-soft: #4a5568;
+  --paper: #eef1f5;
+  --surface: #ffffff;
+  --line: #d7dee8;
+  --accent: #1f5f8b;
+  --accent-soft: #e7f0f7;
+  --accent-deep: #164863;
+  --font: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
 body {
-  font-family: Arial, sans-serif;
-  margin: 2rem;
-  background: #fff;
-  color: #333;
+  margin: 0;
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
 }
-header {
-  border-bottom: 2px solid #ccc;
-  margin-bottom: 2rem;
+
+.container {
+  max-width: 920px;
 }
+
 h1 {
-  color: #006699;
-}
-section {
-  margin-bottom: 2rem;
-}
-ol {
-  padding-left: 1.2rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ink);
 }
 
-button.btn-outline-primary {
-  border-radius: 6px;
-  padding: 6px 12px;
-  font-weight: bold;
-  text-transform: none;
-  text-decoration: none !important; /* <-- Falls es unterstrichen war */
+.text-primary {
+  color: var(--accent) !important;
 }
 
+.text-secondary {
+  color: var(--ink-soft) !important;
+}
 
+.alert-info {
+  background: var(--accent-soft);
+  border: 1px solid #c5d7e7;
+  color: var(--ink);
+}
+
+.list-group-item {
+  border-color: var(--line);
+}
+
+.badge.bg-primary {
+  background: var(--accent) !important;
+}
+
+.card.border-info {
+  border-color: var(--line) !important;
+}
+
+.card-header.bg-info {
+  background: var(--accent-deep) !important;
+  border-color: var(--accent-deep);
+}
+
+.btn-outline-primary {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.btn-outline-primary:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  background: #f3f6fa;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}

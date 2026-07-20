@@ -6,20 +6,22 @@ $source = $_GET['source'] ?? '';
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Audit Monthly Summary – <?= $monthLabel ?></title>
-  <link rel="stylesheet" href="report.css">
+  <title>Audit Monthly Summary – <?= htmlspecialchars($monthLabel) ?></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="report.css">
 </head>
-<body>
 <body class="bg-light">
   <div class="container py-4">
     <div class="text-center mb-4">
-      <h1 class="text-primary">📄 Audit Monthly Summary</h1>
-      <p class="text-muted">Time window: <?= $monthLabel ?> | Created on: <?= date('m-d-Y') ?></p>
+      <h1 class="text-primary">Audit Monthly Summary</h1>
+      <p class="text-muted">Time window: <?= htmlspecialchars($monthLabel) ?> · Created on: <?= date('Y-m-d') ?></p>
     </div>
 <div class="alert alert-info text-center">
-    <strong>📡 Source: <?= isset($source) && $source !== '' ? htmlspecialchars($source) : 'GLOBAL' ?></strong><br>
-    📊 <strong><?= number_format($reportData['total_events'], 0, ',', '.') ?></strong> Audit Events in current month.<br>
+    <strong>Source: <?= isset($source) && $source !== '' ? htmlspecialchars($source) : 'GLOBAL' ?></strong><br>
+    <strong><?= number_format($reportData['total_events'], 0, ',', '.') ?></strong> audit events in selected month.<br>
     Most active user: <code><?= htmlspecialchars($reportData['top_user']) ?></code>,
     most used action: <code><?= htmlspecialchars($reportData['top_action']) ?></code>.
 </div>
@@ -60,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <datalist id="dbList"></datalist>
     </div>
     <div class="col-auto">
-      <button type="submit" class="btn btn-outline-primary">🧾 Show Report</button>
+      <button type="submit" class="btn btn-outline-primary">Show Report</button>
     </div>
   </div>
 </form>
@@ -68,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 <section class="mb-5">
-  <h3 class="text-secondary">🔝 Top 10 Actions</h3>
+  <h3 class="text-secondary">Top 10 Actions</h3>
   <ul class="list-group">
     <?php foreach ($reportData['top_actions'] as $row): ?>
       <li class="list-group-item d-flex justify-content-between align-items-center">
@@ -80,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </section>
 
 <section class="mb-5">
-  <h3 class="text-secondary">🧑‍💻 Top 10 DB Usernames</h3>
+  <h3 class="text-secondary">Top 10 DB Usernames</h3>
   <ul class="list-group">
     <?php foreach ($reportData['top_db_users'] as $row): ?>
       <li class="list-group-item d-flex justify-content-between align-items-center">
@@ -92,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </section>
 
 <section class="mb-5">
-  <h3 class="text-secondary">🌐 Top 10 Hostnames</h3>
+  <h3 class="text-secondary">Top 10 Hostnames</h3>
   <ul class="list-group">
     <?php foreach ($reportData['top_userhosts'] as $row): ?>
       <li class="list-group-item d-flex justify-content-between align-items-center">
@@ -104,7 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </section>
 
 <section class="mb-5">
-  <h3 class="text-secondary">📡 Top 10 Source Databases</h3>
+  <h3 class="text-secondary">Top 10 Source Databases</h3>
   <ul class="list-group">
     <?php foreach ($reportData['top_sources'] as $row): ?>
       <li class="list-group-item d-flex justify-content-between align-items-center">
@@ -153,19 +155,19 @@ document.addEventListener('DOMContentLoaded', () => {
     </div>
     <div class="card-body">
       <ul class="mb-0">
-        <li>🔧 Last Index Rebuild: <code><?= $diagnostics['last_index_rebuild'] ?? 'N/A' ?></code></li>
-        <li>📊 Last statistic run: <code><?= $diagnostics['last_stats_update'] ?? 'N/A' ?></code></li>
-        <li>📈 Most used object: <code><?= $diagnostics['top_column'] ?? 'N/A' ?></code></li>
-        <li>📦 Table name: <code><?= $diagnostics['table_name'] ?? 'DASHBOARD' ?></code></li>
-        <li>🕒 Report runtime: <code><?= $diagnostics['runtime'] ?? 'N/A' ?> Sek.</code></li>
-        <li>📅 Rerport generated: <code><?= date('d.m.Y H:i:s') ?></code></li>
+        <li>Last index rebuild: <code><?= htmlspecialchars((string)($diagnostics['last_index_rebuild'] ?? 'N/A')) ?></code></li>
+        <li>Last statistics run: <code><?= htmlspecialchars((string)($diagnostics['last_stats_update'] ?? 'N/A')) ?></code></li>
+        <li>Most used object: <code><?= htmlspecialchars((string)($diagnostics['top_column'] ?? 'N/A')) ?></code></li>
+        <li>Table name: <code><?= htmlspecialchars((string)($diagnostics['table_name'] ?? 'DASHBOARD')) ?></code></li>
+        <li>Report runtime: <code><?= htmlspecialchars((string)($diagnostics['runtime'] ?? 'N/A')) ?> s</code></li>
+        <li>Report generated: <code><?= date('Y-m-d H:i:s') ?></code></li>
       </ul>
     </div>
     
   </div>
   <div class="text-center my-4">
     <a href="../index.php" class="btn btn-outline-secondary btn-lg">
-        ⬅️ Back to Dashboard
+        Back to Dashboard
     </a>
 </div>
 </body>
