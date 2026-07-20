@@ -1,90 +1,43 @@
 <?php
 /**
  * Unified Audit Dashboard
- * 
+ *
  * (c) 2025 Dennis Kolpatzki (github.com/k0lp4tzki)
- * 
- * This project is licensed under the MIT License.
- * 
- * If you find this project useful, feel free to support me:
- * ☕ Buy me a coffee: https://buymeacoffee.com/denniskolpatzki
- * 💸 PayPal: https://paypal.me/MindFck
- * 
- * Disclaimer:
- * This software is provided "as is", without warranty of any kind,
- * express or implied, including but not limited to the warranties of
- * merchantability, fitness for a particular purpose and noninfringement.
- * In no event shall the authors be liable for any claim, damages or other
- * liability, whether in an action of contract, tort or otherwise, arising
- * from, out of or in connection with the software or the use or other dealings
- * in the software.
+ *
+ * Licensed under the MIT License.
  */
 
- // Initialisierung
-//ini_set('display_errors', 0);
-//ini_set('error_reporting', E_ALL);
-//error_log('Debugging aktiviert');
-header_remove();
-header('Cache-Control: max-age=86400, public');
-ob_start();
-ob_clean();
-$start_time = microtime(true);
-// Konfiguration und DB-Verbindung
-require 'config/db.php';
-$config = getConfig();
-$connection = oci_connect(
-    $config['user'],
-    $config['password'],
-    $config['host'].'/'.$config['dbname'],'AL32UTF8'
-);
-error_log("Database connection: " . (microtime(true) - $start_time) . " Sekunden");
+declare(strict_types=1);
 
-if (!$connection) {
-    ob_end_clean();
-    if (isset($_GET['ajax'])) {
-        header('Content-Type: application/json');
-        die(json_encode(['error' => 'Database connection failed']));
-    }
-    die('Database connection error');
+session_start();
+
+header('Cache-Control: no-store');
+
+require_once __DIR__ . '/lib/AuditRepository.php';
+
+$startTime = microtime(true);
+$bootstrap = null;
+$dbError = null;
+
+try {
+    $connection = uad_connect();
+    $repo = new AuditRepository($connection);
+    $bootstrap = $repo->getDashboardBootstrap();
+    oci_close($connection);
+    error_log('UAD bootstrap loaded in ' . round(microtime(true) - $startTime, 3) . 's');
+} catch (Throwable $e) {
+    error_log('UAD index error: ' . $e->getMessage());
+    $dbError = 'Database connection or query failed. Check Oracle connectivity and config/db.php.';
 }
-require 'db_queries.php';
 
-
-// AJAX-Handling
+// Legacy ajax query param → new entries API
 if (isset($_GET['ajax'])) {
-     // Hier werden die Abfragen ausgeführt
-    ob_end_clean();
-    header('Content-Type: application/json'); 
-    try {
-        echo json_encode([
-            'status' => 'success',
-            'data' => [
-                'entries' => $recentEntries,  // Hier wird $recentEntries verwendet
-                'pagination' => [
-                    'page' => $page,
-                    'total' => $totalEntries,
-                    'pages' => $pages
-                ]
-            ]
-        ]);
-    } catch (Exception $e) {
-        // Fehlerprotokoll mit Details zur Ausnahme
-        error_log('Fehler beim JSON-Ausgeben: ' . $e->getMessage());
-        echo json_encode(['status' => 'error', 'message' => 'Ein Fehler ist aufgetreten.']);
-    }
-    
+    header('Location: api/entries.php?' . http_build_query([
+        'page' => $_GET['page'] ?? 1,
+        'per_page' => $_GET['per_page'] ?? 25,
+        'q' => $_GET['q'] ?? '',
+    ]));
     exit;
 }
 
-// Hilfsfunktion
-function handleError($message) {
-    ob_end_clean();
-    if (isset($_GET['ajax'])) {
-        header('Content-Type: application/json');
-        die(json_encode(['status' => 'error', 'message' => $message]));
-    }
-    die($message);
-}
-// 3. Normale HTML-Ausgabe
-include 'index.html';
-?>
+include __DIR__ . '/index.html';

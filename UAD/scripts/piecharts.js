@@ -1,144 +1,102 @@
-document.addEventListener('DOMContentLoaded', function () {
-    let activeFilter = null; // Save current set filter
+/**
+ * Sidebar pie charts — click to filter / click again to clear
+ */
+document.addEventListener("DOMContentLoaded", function () {
+  let activeFilter = null;
+  const colors = ["#0f6e64", "#2f5d8c", "#b8860b", "#8a4b2e", "#4a6670", "#5c7a6e"];
 
-    // Audit Types Pie Chart
-    const auditTypesCtx = document.getElementById('auditTypesChart').getContext('2d');
-    if (actionData.length === 0) {
-        document.getElementById('auditTypesChart').parentNode.innerHTML = '<p style="text-align: center;">Currently no data to display!</p>';
-    } else {
-        new Chart(auditTypesCtx, {
-            type: 'pie',
-            data: {
-                labels: actionLabels,
-                datasets: [{
-                    data: actionData,
-                    backgroundColor: ['#36A2EB', '#FF6384', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'],
-                }]
+  function emptyChart(canvasId) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas?.parentNode) return;
+    canvas.parentNode.innerHTML = '<p class="chart-empty">No data</p>';
+  }
+
+  function makePie(canvasId, labels, data) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    if (!data || data.length === 0) {
+      emptyChart(canvasId);
+      return;
+    }
+
+    new Chart(canvas.getContext("2d"), {
+      type: "pie",
+      data: {
+        labels,
+        datasets: [
+          {
+            data,
+            backgroundColor: colors.slice(0, data.length),
+            borderColor: "#f5f7f5",
+            borderWidth: 2,
+          },
+        ],
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: {
+              boxWidth: 10,
+              font: { size: 10, family: "IBM Plex Sans" },
+              color: "#3d4f5a",
             },
-            options: {
-                maintainAspectRatio: false,
-                onClick: function(event, elements) {
-                    if (elements.length > 0) {
-                        const clickedIndex = elements[0].index;
-                        const clickedLabel = actionLabels[clickedIndex];
-                        handleChartClick(clickedLabel);
-                    }
-                }
-            }
-        });
+          },
+        },
+        animation: {
+          animateRotate: true,
+          duration: 850,
+        },
+        onClick: function (_event, elements) {
+          if (!elements.length) return;
+          handleChartClick(labels[elements[0].index]);
+        },
+      },
+    });
+  }
+
+  makePie("auditTypesChart", window.actionLabels || [], window.actionData || []);
+  makePie("dbUsersChart", window.dbUserLabels || [], window.dbUserData || []);
+  makePie("sourceDatabaseChart", window.sourceDatabaseLabels || [], window.sourceDatabaseData || []);
+  makePie("userhostChart", window.userhostLabels || [], window.userhostData || []);
+
+  function handleChartClick(clickedLabel) {
+    if (activeFilter === clickedLabel) {
+      resetAllFilters();
+      activeFilter = null;
+      return;
     }
-
-    // DB Users Pie Chart
-    const dbUsersCtx = document.getElementById('dbUsersChart').getContext('2d');
-    if (dbUserData.length === 0) {
-        document.getElementById('dbUsersChart').parentNode.innerHTML = '<p style="text-align: center;">Currently no data to display!</p>';
-    } else {
-        new Chart(dbUsersCtx, {
-            type: 'pie',
-            data: {
-                labels: dbUserLabels,
-                datasets: [{
-                    data: dbUserData,
-                    backgroundColor: ['#36A2EB', '#FF6384', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'],
-                }]
-            },
-            options: {
-                maintainAspectRatio: false,
-                onClick: function(event, elements) {
-                    if (elements.length > 0) {
-                        const clickedIndex = elements[0].index;
-                        const clickedLabel = dbUserLabels[clickedIndex];
-                        handleChartClick(clickedLabel);
-                    }
-                }
-            }
-        });
+    if (typeof window.setFilterByChart === "function") {
+      window.setFilterByChart(clickedLabel);
     }
+    activeFilter = clickedLabel;
+  }
 
-    // Source Databases Pie Chart
-    const sourceDatabaseCtx = document.getElementById('sourceDatabaseChart').getContext('2d');
-    if (sourceDatabaseData.length === 0) {
-        document.getElementById('sourceDatabaseChart').parentNode.innerHTML = '<p style="text-align: center;">Currently no data to display!</p>';
-    } else {
-        new Chart(sourceDatabaseCtx, {
-            type: 'pie',
-            data: {
-                labels: sourceDatabaseLabels,
-                datasets: [{
-                    data: sourceDatabaseData,
-                    backgroundColor: ['#36A2EB', '#FF6384', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'],
-                }]
-            },
-            options: {
-                maintainAspectRatio: false,
-                onClick: function(event, elements) {
-                    if (elements.length > 0) {
-                        const clickedIndex = elements[0].index;
-                        const clickedLabel = sourceDatabaseLabels[clickedIndex];
-                        handleChartClick(clickedLabel);
-                    }
-                }
-            }
-        });
+  function resetAllFilters() {
+    const searchInput = document.getElementById("filterSystemInput");
+    const resetBtn = document.getElementById("resetBtn");
+    if (resetBtn) {
+      resetBtn.click();
+      return;
     }
-
-    // Userhosts Pie Chart
-    const userhostCtx = document.getElementById('userhostChart').getContext('2d');
-    if (userhostData.length === 0) {
-        document.getElementById('userhostChart').parentNode.innerHTML = '<p style="text-align: center;">Currently no data to display!</p>';
-    } else {
-        new Chart(userhostCtx, {
-            type: 'pie',
-            data: {
-                labels: userhostLabels,
-                datasets: [{
-                    data: userhostData,
-                    backgroundColor: ['#36A2EB', '#FF6384', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'],
-                }]
-            },
-            options: {
-                maintainAspectRatio: false,
-                onClick: function(event, elements) {
-                    if (elements.length > 0) {
-                        const clickedIndex = elements[0].index;
-                        const clickedLabel = userhostLabels[clickedIndex];
-                        handleChartClick(clickedLabel);
-                    }
-                }
-            }
-        });
+    if (searchInput) {
+      searchInput.value = "";
+      if (window.filterSystem) {
+        window.filterSystem.currentFilter = {
+          searchTerm: "",
+          exactMatch: false,
+          combinedFilters: [],
+        };
+      }
+      if (typeof window.applyCurrentFilter === "function") {
+        window.applyCurrentFilter();
+      }
     }
+  }
 
-    // Funktion zur Handhabung von Klicks auf die Charts
-    function handleChartClick(clickedLabel) {
-        // Wenn der Filter schon gesetzt ist und auf das gleiche Element geklickt wird, filter zurücksetzen
-        if (activeFilter === clickedLabel) {
-            resetAllFilters(); // Deine Funktion zum Zurücksetzen der Tabelle und Filter
-            activeFilter = null; // Filter zurücksetzen
-        } else {
-            // Anderen Filter setzen
-            setFilterByChart(clickedLabel);
-            activeFilter = clickedLabel; // Neuen Filter setzen
-        }
-    }
-
-    // Funktion zum Setzen des Filters bei einem Chart-Klick
-    function setFilterByChart(filterValue) {
-        const searchInput = document.getElementById('filterSystemInput');
-        searchInput.value = filterValue;
-
-        // Trigger the input event to apply the filter
-        const event = new Event('input', { bubbles: true });
-        searchInput.dispatchEvent(event);
-    }
-
-    // Funktion zum Zurücksetzen aller Filter
-    function resetAllFilters() {
-        const searchInput = document.getElementById('filterSystemInput');
-        searchInput.value = ''; // Setzt den Filter Input zurück
-
-        // Trigger the input event to reset the filter
-        const event = new Event('input', { bubbles: true });
-        searchInput.dispatchEvent(event);
-    }
+  document.addEventListener("uad:filter-changed", function (e) {
+    const term = e.detail?.searchTerm || "";
+    if (!term) activeFilter = null;
+  });
 });

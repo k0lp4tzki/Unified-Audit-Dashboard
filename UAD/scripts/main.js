@@ -1,232 +1,207 @@
+/**
+ * Table + pagination — server-side paging via api/entries.php
+ */
 document.addEventListener("DOMContentLoaded", function () {
-    console.log("main.js initialized");
+  const tableBody = document.getElementById("auditTableBody");
+  const paginationContainer = document.querySelector(".pagination");
+  const resultMeta = document.getElementById("resultMeta");
+  const loadingEl = document.getElementById("tableLoading");
 
-    // 1. Elements
-    const tableBody = document.getElementById("auditTableBody");
-    const paginationContainer = document.querySelector(".pagination");
-    const resetBtn = document.getElementById("resetBtn"); // Reset-Button hinzufügen
+  window.rowsPerPage = 25;
+  window.currentPage = 1;
+  window.currentPageRecent = 1;
+  window.filteredEntries = [];
+  window.recentEntries = [];
+  window.totalEntries = 0;
+  window.totalPages = 0;
+  window._entriesRequestId = 0;
 
-    // 2. Global Var
-    window.rowsPerPage = 25;
-    window.totalPages= 10;
-    window.currentPage = 1;
-    window.currentPageRecent = 1;
-    window.filteredEntries = [];
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
 
-    // 3. main function
-    window.updateTableData = function (entries, currentPage) {
-        console.log("Refresh table with", entries.length, "Entries, Page", currentPage);
+  function setLoading(isLoading) {
+    if (!loadingEl) return;
+    loadingEl.hidden = !isLoading;
+    tableBody.style.opacity = isLoading ? "0.45" : "1";
+  }
 
-        // Fade-Out-Effekt
-        tableBody.style.opacity = "0";
-
-        setTimeout(() => {
-            tableBody.innerHTML = "";
-
-            const start = (currentPage - 1) * window.rowsPerPage;
-            const end = start + window.rowsPerPage;
-            const rowsToShow = entries.slice(start, end);
-
-            if (rowsToShow.length === 0) {
-                tableBody.innerHTML = `<tr><td colspan="12" class="text-center">Keine Daten verfügbar</td></tr>`;
-            } else {
-                rowsToShow.forEach(entry => {
-                    const row = document.createElement("tr");
-                    row.innerHTML = `
-                        <td class="clickable-cell event-timestamp">${entry.EVENT_TIMESTAMP}</td>
-                        <td class="clickable-cell">${entry.OS_USERNAME}</td>
-                        <td class="clickable-cell">${entry.USERHOST}</td>
-                        <td class="clickable-cell">${entry.DBUSERNAME}</td>
-                        <td class="clickable-cell">${entry.ACTION_NAME}</td>
-                        <td class="return-code">${entry.RETURN_CODE}</td>
-                        <td class="clickable-cell">${entry.CLIENT_PROGRAM_NAME}</td>
-                        <td class="clickable-cell">${entry.OS_PROCESS}</td>
-                        <td class="clickable-cell">${entry.SYSTEM_PRIVILEGE_USED || "N/A"}</td>
-                        <td class="clickable-cell username">${entry.CURRENT_USER}</td>
-                        <td class="clickable-cell">${entry.UNIFIED_AUDIT_POLICIES}</td>
-                        <td class="clickable-cell source-database">${entry.SOURCE_DATABASE}</td>
-                    `;
-                    tableBody.appendChild(row);
-                });
-            }
-
-            bindCellClickEvents();
-            tableBody.style.opacity = "1";
-            updatePagination(entries.length, currentPage);
-            
-            if (typeof linkReturnCodes === 'function') linkReturnCodes();
-            if (typeof linkUsername === 'function') linkUsername();
-            if (typeof linkSourceDatabase === 'function') linkSourceDatabase();
-        }, 300);
+  function buildFilterParams() {
+    const filter = window.filterSystem?.currentFilter || {
+      searchTerm: "",
+      exactMatch: false,
+      combinedFilters: [],
     };
-
-    
-      paginationContainer.innerHTML = "";
-       if (totalPages > 1) {
-           if (currentPage > 1) {
-               const prevLink = createPageLink(currentPage - 1, "&laquo;");
-               paginationContainer.appendChild(prevLink);
-           }
-
-           let startPage = Math.max(1, currentPage - 2);
-           let endPage = Math.min(totalPages, startPage + 4);
-
-           
-           if (endPage - startPage < 4) {
-               startPage = Math.max(1, endPage - (totalPages < 5 ? endPage - 1 : 4));
-           }
-   
-           if (startPage > 1) {
-               paginationContainer.appendChild(createPageLink(1));
-               if (startPage > 2) {
-                   paginationContainer.appendChild(createEllipsis());
-               }
-           }
-           
-           for (let i = startPage; i <= endPage; i++) {
-               paginationContainer.appendChild(createPageLink(i, i === currentPage ? i : null));
-           }
-   
-           if (endPage < totalPages) {
-               if (endPage < totalPages - 1) {
-                   paginationContainer.appendChild(createEllipsis());
-               }
-               paginationContainer.appendChild(createPageLink(totalPages));
-           }
-   
-           if (currentPage < totalPages) {
-               const nextLink = createPageLink(currentPage + 1, "&raquo;");
-               paginationContainer.appendChild(nextLink);
-           }
-
-           paginationContainer.querySelectorAll('.pagination-link').forEach(link => {
-            link.addEventListener('click', function(e) {
-                e.preventDefault();
-                const page = parseInt(this.dataset.page);
-                const dataSource = window.filteredEntries.length > 0 
-                    ? window.filteredEntries 
-                    : window.recentEntries; 
-        
-                window.currentPageRecent = page; 
-        
-                window.updateTableData(dataSource, page);
-            });
-        });
-        
-       }
-
-       function updatePagination(totalEntries, currentPage) {
-        console.log("Refresh pagination for", totalEntries, "entries");
-    
-        // Clear pagination container
-        paginationContainer.innerHTML = "";
-    
-        const totalPages = Math.ceil(totalEntries / window.rowsPerPage);
-    
-        // Show pagination if entries exists
-        if (totalPages > 1) {
-            if (currentPage > 1) {
-                const prevLink = createPageLink(currentPage - 1, "&laquo;");
-                paginationContainer.appendChild(prevLink);
-            }
-    
-            let startPage = Math.max(1, currentPage - 2);
-            let endPage = Math.min(totalPages, startPage + 4);
-    
-            if (endPage - startPage < 4) {
-                startPage = Math.max(1, endPage - (totalPages < 5 ? endPage - 1 : 4));
-            }
-    
-            if (startPage > 1) {
-                paginationContainer.appendChild(createPageLink(1));
-                if (startPage > 2) {
-                    paginationContainer.appendChild(createEllipsis());
-                }
-            }
-    
-            for (let i = startPage; i <= endPage; i++) {
-                paginationContainer.appendChild(createPageLink(i, i === currentPage ? i : null));
-            }
-    
-            if (endPage < totalPages) {
-                if (endPage < totalPages - 1) {
-                    paginationContainer.appendChild(createEllipsis());
-                }
-                paginationContainer.appendChild(createPageLink(totalPages));
-            }
-    
-            if (currentPage < totalPages) {
-                const nextLink = createPageLink(currentPage + 1, "&raquo;");
-                paginationContainer.appendChild(nextLink);
-            }
-    
-            // Event Listener für neue Links binden
-            paginationContainer.querySelectorAll('.pagination-link').forEach(link => {
-                link.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    const page = parseInt(this.dataset.page);
-                    const dataSource = window.filteredEntries.length > 0 
-                        ? window.filteredEntries 
-                        : window.recentEntries;
-                    window.currentPageRecent = page;
-                    window.updateTableData(dataSource, page);
-                });
-            });
-        }
+    const params = new URLSearchParams();
+    if (filter.searchTerm) params.set("q", filter.searchTerm);
+    if (filter.exactMatch) params.set("exact", "1");
+    if (filter.combinedFilters?.length) {
+      params.set("filters", JSON.stringify(filter.combinedFilters));
     }
-    
+    return params;
+  }
 
-    function createEllipsis() {
-        const span = document.createElement("span");
-        span.className = "pagination-ellipsis";
-        span.textContent = "...";
-        return span;
+  window.fetchEntries = async function (page = 1) {
+    const requestId = ++window._entriesRequestId;
+    const params = buildFilterParams();
+    params.set("page", String(page));
+    params.set("per_page", String(window.rowsPerPage));
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${window.UAD.api.entries}?${params.toString()}`, {
+        headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const payload = await response.json();
+      if (requestId !== window._entriesRequestId) return;
+
+      if (payload.status !== "success") {
+        throw new Error(payload.message || "Unexpected API response");
+      }
+
+      const data = payload.data;
+      window.recentEntries = data.entries || [];
+      window.filteredEntries = window.recentEntries;
+      window.currentPage = data.page;
+      window.currentPageRecent = data.page;
+      window.totalEntries = data.total;
+      window.totalPages = data.pages;
+      window.rowsPerPage = data.perPage || window.rowsPerPage;
+
+      renderRows(window.recentEntries);
+      updatePagination(data.total, data.page, data.pages);
+      updateResultMeta(data);
+
+      document.dispatchEvent(new CustomEvent("uad:entries-loaded", { detail: data }));
+    } catch (err) {
+      console.error("Failed to load entries", err);
+      if (requestId !== window._entriesRequestId) return;
+      tableBody.innerHTML = `<tr><td colspan="12" class="empty-state">Could not load audit events.</td></tr>`;
+      if (resultMeta) resultMeta.textContent = "Load failed";
+    } finally {
+      if (requestId === window._entriesRequestId) setLoading(false);
+    }
+  };
+
+  function renderRows(entries) {
+    tableBody.innerHTML = "";
+
+    if (!entries.length) {
+      tableBody.innerHTML = `<tr><td colspan="12" class="empty-state">No matching audit events</td></tr>`;
+      updatePagination(0, 1, 0);
+      return;
     }
 
-    function createPageLink(page, text = null) {
-        const pageLink = document.createElement("a");
-        pageLink.href = "#";
-        pageLink.className = "pagination-link";
-        pageLink.dataset.page = page;
-        pageLink.innerHTML = text || page;
-        return pageLink;
+    const fragment = document.createDocumentFragment();
+    entries.forEach((entry) => {
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td class="clickable-cell event-timestamp">${escapeHtml(entry.EVENT_TIMESTAMP)}</td>
+        <td class="clickable-cell">${escapeHtml(entry.OS_USERNAME)}</td>
+        <td class="clickable-cell">${escapeHtml(entry.USERHOST)}</td>
+        <td class="clickable-cell">${escapeHtml(entry.DBUSERNAME)}</td>
+        <td class="clickable-cell">${escapeHtml(entry.ACTION_NAME)}</td>
+        <td class="return-code">${escapeHtml(entry.RETURN_CODE)}</td>
+        <td class="clickable-cell">${escapeHtml(entry.CLIENT_PROGRAM_NAME)}</td>
+        <td class="clickable-cell">${escapeHtml(entry.OS_PROCESS)}</td>
+        <td class="clickable-cell">${escapeHtml(entry.SYSTEM_PRIVILEGE_USED || "N/A")}</td>
+        <td class="clickable-cell username">${escapeHtml(entry.CURRENT_USER)}</td>
+        <td class="clickable-cell">${escapeHtml(entry.UNIFIED_AUDIT_POLICIES)}</td>
+        <td class="clickable-cell source-database">${escapeHtml(entry.SOURCE_DATABASE)}</td>
+      `;
+      fragment.appendChild(row);
+    });
+    tableBody.appendChild(fragment);
+
+    if (typeof bindCellClickEvents === "function") bindCellClickEvents();
+    if (typeof applyColumnVisibility === "function") applyColumnVisibility();
+    if (typeof linkReturnCodes === "function") linkReturnCodes();
+    if (typeof linkUsername === "function") linkUsername();
+    if (typeof linkSourceDatabase === "function") linkSourceDatabase();
+  }
+
+  function updateResultMeta(data) {
+    if (!resultMeta) return;
+    const from = data.total === 0 ? 0 : (data.page - 1) * data.perPage + 1;
+    const to = Math.min(data.page * data.perPage, data.total);
+    resultMeta.textContent = `${from.toLocaleString()}–${to.toLocaleString()} of ${data.total.toLocaleString()}`;
+  }
+
+  function createPageLink(page, label, isActive) {
+    const link = document.createElement("a");
+    link.href = "#";
+    link.className = "pagination-link" + (isActive ? " is-active" : "");
+    link.dataset.page = String(page);
+    link.innerHTML = label ?? String(page);
+    if (isActive) link.setAttribute("aria-current", "page");
+    return link;
+  }
+
+  function createEllipsis() {
+    const span = document.createElement("span");
+    span.className = "pagination-ellipsis";
+    span.textContent = "…";
+    return span;
+  }
+
+  function updatePagination(totalEntries, currentPage, totalPages) {
+    if (!paginationContainer) return;
+    paginationContainer.innerHTML = "";
+    const pages = totalPages || Math.ceil(totalEntries / window.rowsPerPage);
+    if (pages <= 1) return;
+
+    if (currentPage > 1) {
+      paginationContainer.appendChild(createPageLink(currentPage - 1, "&laquo;"));
     }
 
-    // Reset-Function
-    function handleReset() {
-        console.log("Reset done");
-        window.filteredEntries = [];
-        window.currentPageRecent = 1; 
-        window.updateTableData(window.recentEntries, window.currentPageRecent); 
-    }
-    
-
-    // Event Listener for resetbtn
-    if (resetBtn) {
-        resetBtn.addEventListener("click", handleReset);
+    let startPage = Math.max(1, currentPage - 2);
+    let endPage = Math.min(pages, startPage + 4);
+    if (endPage - startPage < 4) {
+      startPage = Math.max(1, endPage - 4);
     }
 
-    // Init on Load
-    function initialize() {
-        console.log("Initializing table...");
-        if (window.recentEntries) {
-            window.updateTableData(window.recentEntries, window.currentPageRecent);
-        }
+    if (startPage > 1) {
+      paginationContainer.appendChild(createPageLink(1, "1", currentPage === 1));
+      if (startPage > 2) paginationContainer.appendChild(createEllipsis());
     }
 
-    // fake delay to prevent missing data
-    const initInterval = setInterval(() => {
-        if (window.recentEntries) {
-            clearInterval(initInterval);
-            initialize();
-        }
-    }, 100);
+    for (let i = startPage; i <= endPage; i++) {
+      paginationContainer.appendChild(createPageLink(i, String(i), i === currentPage));
+    }
 
-    // timeout after 5 secs
-    setTimeout(() => {
-        clearInterval(initInterval);
-        if (!window.recentEntries) {
-            console.error("Couldn't fetch data");
-        }
-    }, 5000);
+    if (endPage < pages) {
+      if (endPage < pages - 1) paginationContainer.appendChild(createEllipsis());
+      paginationContainer.appendChild(createPageLink(pages, String(pages), currentPage === pages));
+    }
+
+    if (currentPage < pages) {
+      paginationContainer.appendChild(createPageLink(currentPage + 1, "&raquo;"));
+    }
+
+    paginationContainer.querySelectorAll(".pagination-link").forEach((link) => {
+      link.addEventListener("click", function (e) {
+        e.preventDefault();
+        const page = parseInt(this.dataset.page, 10);
+        window.fetchEntries(page);
+      });
+    });
+  }
+
+  // Back-compat for older filter code paths
+  window.updateTableData = function (entries, page) {
+    if (Array.isArray(entries) && entries === window.recentEntries) {
+      renderRows(entries);
+      updatePagination(window.totalEntries, page || window.currentPage, window.totalPages);
+      return;
+    }
+    window.fetchEntries(page || 1);
+  };
+
+  window.fetchEntries(1);
 });

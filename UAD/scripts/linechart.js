@@ -1,305 +1,308 @@
-// linechart.js
+/**
+ * Line chart — daily view, hourly drill-down, filter-aware via api/timeline.php
+ */
+document.addEventListener("DOMContentLoaded", function () {
+  let currentMode = "day";
+  let selectedDay = null;
+  const eventsByDay = {};
 
-document.addEventListener('DOMContentLoaded', function() {
-    // === Global State ===
-    let currentMode = "day"; // 'day' or 'hour'
-    let selectedDay = null;
-    const eventsByDay = {}; // Aggregated events per day
+  const searchInput = document.getElementById("filterSystemInput");
+  const resetBtn = document.getElementById("resetBtn");
+  const chartCanvas = document.getElementById("eventsTimeChart");
+  const chartContainer = chartCanvas?.parentNode;
+  const filterLabel = document.getElementById("linechartFilterLabel");
+  const backBtn = document.getElementById("backToDays");
+  let eventsTimeChart = null;
 
-    const searchInput = document.getElementById('filterSystemInput');
-    const resetBtn = document.getElementById('resetBtn');
-    const chartCanvas = document.getElementById('eventsTimeChart');
-    const chartContainer = chartCanvas.parentNode;
-   const filterLabel = document.getElementById('linechartFilterLabel');
-    let eventsTimeChart; // Global chart reference
+  if (!chartCanvas || typeof Chart === "undefined") return;
 
-    // === Aggregate original data ===
-    Object.entries(eventsByHour).forEach(([label, count]) => {
-        const day = label.slice(0, 10); // Extract 'YYYY-MM-DD'
-        if (!eventsByDay[day]) {
-            eventsByDay[day] = 0;
-        }
-        eventsByDay[day] += count;
+  const palette = {
+    line: "#0f6e64",
+    fill: "rgba(15, 110, 100, 0.12)",
+    today: "#a33b3b",
+    point: "#0f6e64",
+  };
+
+  function localYmd(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function rebuildEventsByDay() {
+    Object.keys(eventsByDay).forEach((key) => delete eventsByDay[key]);
+    Object.entries(window.eventsByHour || {}).forEach(([label, count]) => {
+      const day = label.slice(0, 10);
+      eventsByDay[day] = (eventsByDay[day] || 0) + count;
     });
+  }
 
-    function rebuildEventsByDay() {
-        console.log('[DEBUG] rebuildEventsByDay() called');
-        Object.keys(eventsByDay).forEach(key => delete eventsByDay[key]); // Clear
-        Object.entries(eventsByHour).forEach(([label, count]) => {
-            const day = label.slice(0, 10); // 'YYYY-MM-DD'
-            if (!eventsByDay[day]) {
-                eventsByDay[day] = 0;
-            }
-            eventsByDay[day] += count;
-        });
-    }
-    
+  rebuildEventsByDay();
 
-    function drillDownToHours(day) {
-        currentMode = "hour";
-
-        const hourlyLabels = [];
-        const hourlyData = [];
-
-        for (let hour = 0; hour < 24; hour++) {
-            const formattedHour = hour.toString().padStart(2, '0');
-            const label = `${day} ${formattedHour}`; // "YYYY-MM-DD HH"
-            hourlyLabels.push(`${formattedHour}:00`);
-            hourlyData.push(eventsByHour[label] || 0);
-        }
-
-        eventsTimeChart.data.labels = hourlyLabels;
-        eventsTimeChart.data.datasets[0].data = hourlyData;
-        eventsTimeChart.data.datasets[0].label = `Audit Events for ${day}`;
-        eventsTimeChart.data.datasets[0].pointBackgroundColor = hourlyLabels.map(() => '#20B2AA'); // <– Alle grün
-        eventsTimeChart.options.scales.x.title.text = "Hour of Day";
-        eventsTimeChart.update();
-        
-    }
-
-    function backToDailyView() {
-        console.log('[DEBUG] backToDailyView() called');
-        currentMode = "day";
-    
-        const today = new Date();
-        const labels = [];
-        const values = [];
-    
-        for (let i = 7; i >= 0; i--) {
-            const date = new Date(today);
-            date.setDate(today.getDate() - i);
-            const label = date.toISOString().slice(0, 10);
-            labels.push(label);
-            values.push(eventsByDay[label] || 0);
-        }
-    
-        const pointColors = labels.map(label =>
-            label === today.toISOString().slice(0, 10) ? 'red' : '#20B2AA'
-        );
-    
-        eventsTimeChart.data.labels = labels;
-        eventsTimeChart.data.datasets[0].data = values;
-        eventsTimeChart.data.datasets[0].pointBackgroundColor = pointColors;
-        eventsTimeChart.data.datasets[0].label = "Audit Events (Last 8 Days)";
-        eventsTimeChart.options.scales.x.title.text = "Date";
-        eventsTimeChart.update({ duration: 800, easing: 'easeOutCubic' });
-    }
-    
-
-   function updateSearchInput(value) {
-     if (searchInput) {
-        searchInput.value = value;
-        if (filterLabel) filterLabel.textContent = `🔎 Filter active: ${value}`;
-        const e = new Event('input', { bubbles: true });
-        searchInput.dispatchEvent(e);
-    }
-}
-
-    function handleClearSearch() {
-        console.log('[DEBUG] handleClearSearch() triggered');
-        if (searchInput && searchInput.value.trim() === "") {
-            console.log('[DEBUG] Search input is empty, calling backToDailyView()');
-            if (filterLabel) filterLabel.textContent = '';
-		backToDailyView();
-        }
-    }
-
-    function updateLineChartBasedOnFilter() {
-        const filter = searchInput?.value.trim();
-        if (!filter) return;
-
-        if (currentMode === "hour") {
-            console.log('[DEBUG] Skip filter update during hourly drilldown');
-            return;
-        }
-
-        const filtered = window.filteredEntries || [];
-        const aggregated = {};
-
-        filtered.forEach(entry => {
-            const date = entry.EVENT_TIMESTAMP.slice(0, 10);
-            if (!aggregated[date]) {
-                aggregated[date] = 0;
-            }
-            aggregated[date]++;
-        });
-
-        const labels = Object.keys(aggregated).sort();
-        const data = labels.map(l => aggregated[l]);
-
-        if (labels.length) {
-            currentMode = "day";
-            eventsTimeChart.data.labels = labels;
-            eventsTimeChart.data.datasets[0].data = data;
-            eventsTimeChart.data.datasets[0].label = `Audit Events (filtered)`;
-            eventsTimeChart.options.scales.x.title.text = "Date";
-            eventsTimeChart.update();
-        }
-    }
-
-       // === Create initial chart with 7 days + today ===
-       const eventsTimeCtx = chartCanvas.getContext('2d');
-       const today = new Date();
-       const labels = [];
-       const values = [];
-   
-       for (let i = 7; i >= 0; i--) {
-           const date = new Date(today);
-           date.setDate(today.getDate() - i);
-           const label = date.toISOString().slice(0, 10);
-           labels.push(label);
-           values.push(eventsByDay[label] || 0);
-       }
-   
-       const pointColors = labels.map(label => {
-           return label === today.toISOString().slice(0, 10) ? 'red' : '#20B2AA';
-       });
-   
-       if (values.every(val => val === 0)) {
-           chartContainer.innerHTML = '<p style="text-align: center;">Currently no data to display!</p>';
-       } else {
-           eventsTimeChart = new Chart(eventsTimeCtx, {
-               type: 'line',
-               data: {
-                   labels: labels,
-                   datasets: [{
-                       label: 'Audit Events (Last 8 Days)',
-                       data: values,
-                       borderColor: '#20B2AA',
-                       backgroundColor: 'rgba(32, 178, 170, 0.15)',
-                       fill: true,
-                       tension: 0.3,
-                       pointRadius: 4,
-                       pointHoverRadius: 12,
-                       borderWidth: 2,
-                       pointBackgroundColor: pointColors
-                   }]
-               },
-               options: {
-                   responsive: true,
-                   maintainAspectRatio: false,
-                   animation: {
-                       duration: 1000,
-                       easing: 'easeOutQuart'
-                   },
-                   scales: {
-                       x: {
-                           title: { display: true, text: 'Date' },
-                           ticks: {
-                               autoSkip: false
-                           }
-                       },
-                       y: {
-                           title: { display: true, text: 'Number of Events' }
-                       }
-                   },
-                   plugins: {
-                       tooltip: {
-                           callbacks: {
-                               title: function(tooltipItems) {
-                                   return `📅 ${tooltipItems[0].label}`;
-                               },
-                               label: function(tooltipItem) {
-                                   return `🔢 Events: ${tooltipItem.formattedValue}`;
-                               }
-                           }
-                       }
-                   }
-               }
-           });
-       }
-   
-
-    // === Click Handler for Drill-Down and Search Update ===
-    chartCanvas.addEventListener('click', function(evt) {
-        if (!eventsTimeChart) return;
-        const points = eventsTimeChart.getElementsAtEventForMode(evt, 'nearest', { intersect: true }, true);
-        if (points.length) {
-            const firstPoint = points[0];
-            const dateLabel = eventsTimeChart.data.labels[firstPoint.index];
-
-            if (currentMode === "day") {
-                selectedDay = dateLabel;
-                drillDownToHours(selectedDay);
-                updateSearchInput(selectedDay);
-            } else if (currentMode === "hour") {
-                updateSearchInput(selectedDay + ' ' + dateLabel.slice(0, 2));
-            }
-        }
-    });
-
-    // === Listen to input clear and ESC key ===
-    if (searchInput) {
-        searchInput.addEventListener('input', function() {
-    handleClearSearch();
-    updateLineChartBasedOnFilter();
-    if (filterLabel) {
-        const val = searchInput.value.trim();
-        filterLabel.textContent = val ? `🔎 Filter active: ${val}` : '';
-    }
-});
-
-        searchInput.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                searchInput.value = '';
-                const inputEvent = new Event('input', { bubbles: true });
-                searchInput.dispatchEvent(inputEvent);
-                e.preventDefault();
-            }
-        });
-    }
-
-    // === Reset Button support ===
-    if (resetBtn) {
-        resetBtn.addEventListener('click', function() {
-            console.log('[DEBUG] Reset-Button wurde geklickt!');
-            resetBtn.disabled = true;
-            if (searchInput) {
-                console.log('[DEBUG] Clearing searchInput via Reset Button');
-                searchInput.value = '';
-                const inputEvent = new Event('input', { bubbles: true });
-                searchInput.dispatchEvent(inputEvent);
-            if (filterLabel) filterLabel.textContent = '';
-	    }
-            rebuildEventsByDay();
-            backToDailyView();
-            setTimeout(() => { resetBtn.disabled = false; }, 1000);
-        });
-    }
-
-    // === Toggle line chart visibility ===
-    const toggleButton = document.getElementById('toggleLineChart');
-    const lineChartContainer = document.getElementById('lineChartContainer');
-    let isCollapsed = false;
-
-    function applyLineChartState() {
-        if (isCollapsed) {
-            lineChartContainer.style.display = 'none';
-            toggleButton.querySelector('span').textContent = '[+]';
-        } else {
-            lineChartContainer.style.display = 'block';
-            toggleButton.querySelector('span').textContent = '[-]';
-        }
-    }
-
-    const xhrFetchState = new XMLHttpRequest();
-    xhrFetchState.open('GET', 'fetch_session.php?linechart', true);
-    xhrFetchState.onload = function() {
-        if (xhrFetchState.status === 200) {
-            isCollapsed = xhrFetchState.responseText === 'true';
-            applyLineChartState();
-        }
+  function buildFilterParams() {
+    const filter = window.filterSystem?.currentFilter || {
+      searchTerm: "",
+      exactMatch: false,
+      combinedFilters: [],
     };
-    xhrFetchState.send();
+    const params = new URLSearchParams();
+    if (filter.searchTerm) params.set("q", filter.searchTerm);
+    if (filter.exactMatch) params.set("exact", "1");
+    if (filter.combinedFilters?.length) {
+      params.set("filters", JSON.stringify(filter.combinedFilters));
+    }
+    return params;
+  }
 
-    toggleButton.addEventListener('click', function() {
-        isCollapsed = !isCollapsed;
-        applyLineChartState();
+  function hasFilter() {
+    const f = window.filterSystem?.currentFilter;
+    return Boolean(f?.searchTerm?.trim()) || (f?.combinedFilters?.length > 0);
+  }
 
-        const xhrSaveState = new XMLHttpRequest();
-        xhrSaveState.open('POST', 'save_session.php', true);
-        xhrSaveState.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-        xhrSaveState.send('linechart_collapsed=' + (isCollapsed ? '1' : '0'));
+  function setChartData(labels, values, label, xTitle, pointColors) {
+    if (!eventsTimeChart) return;
+    eventsTimeChart.data.labels = labels;
+    eventsTimeChart.data.datasets[0].data = values;
+    eventsTimeChart.data.datasets[0].label = label;
+    eventsTimeChart.data.datasets[0].pointBackgroundColor = pointColors || labels.map(() => palette.point);
+    eventsTimeChart.options.scales.x.title.text = xTitle;
+    eventsTimeChart.update({ duration: 650, easing: "easeOutCubic" });
+  }
+
+  function dailyFromBootstrap() {
+    currentMode = "day";
+    selectedDay = null;
+    if (backBtn) backBtn.hidden = true;
+
+    const today = new Date();
+    const labels = [];
+    const values = [];
+    for (let i = 7; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(today.getDate() - i);
+      const label = localYmd(date);
+      labels.push(label);
+      values.push(eventsByDay[label] || 0);
+    }
+    const todayLabel = localYmd(today);
+    const pointColors = labels.map((label) => (label === todayLabel ? palette.today : palette.point));
+    setChartData(labels, values, "Audit events (last 8 days)", "Date", pointColors);
+  }
+
+  async function fetchTimeline(extra = {}) {
+    const params = buildFilterParams();
+    Object.entries(extra).forEach(([k, v]) => params.set(k, v));
+    const response = await fetch(`${window.UAD.api.timeline}?${params.toString()}`, {
+      headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
     });
-});
+    if (!response.ok) throw new Error("timeline HTTP " + response.status);
+    const payload = await response.json();
+    if (payload.status !== "success") throw new Error(payload.message || "timeline error");
+    return payload.data;
+  }
 
+  async function drillDownToHours(day) {
+    currentMode = "hour";
+    selectedDay = day;
+    if (backBtn) backBtn.hidden = false;
+    try {
+      const data = await fetchTimeline({ day });
+      setChartData(
+        data.labels,
+        data.values,
+        `Audit events for ${day}`,
+        "Hour of day",
+        data.labels.map(() => palette.point)
+      );
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function refreshFilteredDaily() {
+    currentMode = "day";
+    selectedDay = null;
+    if (backBtn) backBtn.hidden = true;
+    try {
+      const data = await fetchTimeline({ days: "7" });
+      const todayLabel = localYmd(new Date());
+      const pointColors = data.labels.map((label) =>
+        label === todayLabel ? palette.today : palette.point
+      );
+      setChartData(
+        data.labels,
+        data.values,
+        hasFilter() ? "Audit events (filtered)" : "Audit events (last 8 days)",
+        "Date",
+        pointColors
+      );
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function updateSearchInput(value) {
+    if (!searchInput) return;
+    searchInput.value = value;
+    if (window.filterSystem) {
+      window.filterSystem.currentFilter.searchTerm = value;
+      window.filterSystem.currentFilter.exactMatch = false;
+      window.filterSystem.currentFilter.combinedFilters = [];
+      const exact = document.getElementById("exactMatchCheckbox");
+      if (exact) exact.checked = false;
+    }
+    if (filterLabel) filterLabel.textContent = `Filter active: ${value}`;
+    if (typeof window.applyCurrentFilter === "function") {
+      window.applyCurrentFilter();
+    } else {
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  const labels = [];
+  const values = [];
+  const today = new Date();
+  for (let i = 7; i >= 0; i--) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - i);
+    const label = localYmd(date);
+    labels.push(label);
+    values.push(eventsByDay[label] || 0);
+  }
+
+  if (values.every((val) => val === 0) && chartContainer) {
+    chartContainer.innerHTML = '<p class="chart-empty">Currently no data to display</p>';
+  } else {
+    const todayLabel = localYmd(today);
+    const pointColors = labels.map((label) => (label === todayLabel ? palette.today : palette.point));
+    eventsTimeChart = new Chart(chartCanvas.getContext("2d"), {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Audit events (last 8 days)",
+            data: values,
+            borderColor: palette.line,
+            backgroundColor: palette.fill,
+            fill: true,
+            tension: 0.28,
+            pointRadius: 4,
+            pointHoverRadius: 8,
+            borderWidth: 2,
+            pointBackgroundColor: pointColors,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 900, easing: "easeOutQuart" },
+        scales: {
+          x: {
+            title: { display: true, text: "Date", color: "#3d4f5a" },
+            ticks: { autoSkip: false, color: "#3d4f5a" },
+            grid: { color: "rgba(20,32,40,0.06)" },
+          },
+          y: {
+            title: { display: true, text: "Events", color: "#3d4f5a" },
+            ticks: { color: "#3d4f5a", precision: 0 },
+            grid: { color: "rgba(20,32,40,0.06)" },
+            beginAtZero: true,
+          },
+        },
+        plugins: {
+          legend: { labels: { color: "#142028" } },
+          tooltip: {
+            callbacks: {
+              title: (items) => items[0]?.label || "",
+              label: (item) => `Events: ${item.formattedValue}`,
+            },
+          },
+        },
+      },
+    });
+  }
+
+  chartCanvas.addEventListener("click", function (evt) {
+    if (!eventsTimeChart) return;
+    const points = eventsTimeChart.getElementsAtEventForMode(evt, "nearest", { intersect: true }, true);
+    if (!points.length) return;
+    const dateLabel = eventsTimeChart.data.labels[points[0].index];
+
+    if (currentMode === "day") {
+      selectedDay = dateLabel;
+      drillDownToHours(selectedDay);
+      updateSearchInput(selectedDay);
+    } else if (currentMode === "hour") {
+      updateSearchInput(`${selectedDay} ${String(dateLabel).slice(0, 2)}`);
+    }
+  });
+
+  if (backBtn) {
+    backBtn.addEventListener("click", () => {
+      if (hasFilter()) refreshFilteredDaily();
+      else {
+        rebuildEventsByDay();
+        dailyFromBootstrap();
+      }
+      if (filterLabel) filterLabel.textContent = "";
+    });
+  }
+
+  document.addEventListener("uad:filter-changed", function () {
+    if (!eventsTimeChart) return;
+    if (!hasFilter()) {
+      if (filterLabel) filterLabel.textContent = "";
+      rebuildEventsByDay();
+      dailyFromBootstrap();
+      return;
+    }
+    const term = window.filterSystem.currentFilter.searchTerm || "";
+    if (filterLabel) filterLabel.textContent = term ? `Filter active: ${term}` : "Filter active";
+    if (currentMode === "hour" && selectedDay) {
+      drillDownToHours(selectedDay);
+    } else {
+      refreshFilteredDaily();
+    }
+  });
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", function () {
+      if (filterLabel) filterLabel.textContent = "";
+      rebuildEventsByDay();
+      dailyFromBootstrap();
+    });
+  }
+
+  const toggleButton = document.getElementById("toggleLineChart");
+  const lineChartContainer = document.getElementById("lineChartContainer");
+  let isCollapsed = false;
+
+  function applyLineChartState() {
+    if (!lineChartContainer || !toggleButton) return;
+    lineChartContainer.hidden = isCollapsed;
+    const icon = toggleButton.querySelector("span");
+    if (icon) icon.textContent = isCollapsed ? "Expand" : "Collapse";
+    toggleButton.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+  }
+
+  fetch("fetch_session.php?linechart")
+    .then((r) => r.text())
+    .then((text) => {
+      isCollapsed = text.trim() === "true";
+      applyLineChartState();
+    })
+    .catch(() => applyLineChartState());
+
+  toggleButton?.addEventListener("click", function () {
+    isCollapsed = !isCollapsed;
+    applyLineChartState();
+    fetch("save_session.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "linechart_collapsed=" + (isCollapsed ? "1" : "0"),
+    });
+  });
+});
