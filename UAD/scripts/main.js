@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function setLoading(isLoading) {
     if (!loadingEl) return;
     loadingEl.hidden = !isLoading;
+    loadingEl.classList.toggle("is-active", !!isLoading);
     tableBody.style.opacity = isLoading ? "0.45" : "1";
   }
 

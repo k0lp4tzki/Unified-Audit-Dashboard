@@ -611,12 +611,21 @@ body.sidebar-collapsed .workspace {
   position: absolute;
   inset: 0;
   z-index: 2;
-  display: grid;
+  display: none;
   place-items: center;
   background: rgba(245, 247, 245, 0.72);
   font-family: var(--mono);
   font-size: 0.85rem;
   color: var(--ink-soft);
+}
+
+/* `display: grid` must not override the HTML hidden attribute */
+.table-loading.is-active {
+  display: grid;
+}
+
+.table-loading[hidden] {
+  display: none !important;
 }
 
 .audit-table {
