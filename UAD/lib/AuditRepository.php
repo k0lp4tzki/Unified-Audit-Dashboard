@@ -25,13 +25,19 @@ final class AuditRepository
         'SOURCE_DATABASE',
     ];
 
+    /**
+     * Shared lookback for table + line chart (days before today, inclusive of today).
+     * Must stay aligned so chart clicks always resolve in the table.
+     */
+    public const WINDOW_DAYS = 7;
+
     /** @var resource */
     private $connection;
 
-    /** Lookback window for the live table (days). */
+    /** Lookback window for the live table / timeline (days). */
     private int $entryDays;
 
-    public function __construct($connection, int $entryDays = 4)
+    public function __construct($connection, int $entryDays = self::WINDOW_DAYS)
     {
         $this->connection = $connection;
         $this->entryDays = max(1, $entryDays);
@@ -100,7 +106,7 @@ final class AuditRepository
                 'today' => $this->countTodayFailures(),
                 'total' => $this->countAll(),
             ],
-            'eventsByHour' => $this->getEventsByHour(7),
+            'eventsByHour' => $this->getEventsByHour($this->entryDays),
             'pie' => [
                 'actions' => $this->getTopCounts('action_name', 'ACTION_NAME', 'ACTION_COUNT', 2, 5),
                 'users' => $this->getTopCounts('dbusername', 'DBUSERNAME', 'USER_COUNT', 2, 5),
@@ -378,7 +384,7 @@ final class AuditRepository
      */
     private function buildEntryWhere(array $filter, ?int $days = null): array
     {
-        $days = $days ?? $this->entryDays;
+        $days = $this->resolveLookbackDays($filter, $days);
         $params = ['lookback_days' => $days];
         $parts = [
             'return_code <> 0',
@@ -392,6 +398,46 @@ final class AuditRepository
         }
 
         return [implode(' AND ', $parts), $params];
+    }
+
+    /**
+     * Ensure date filters from the line chart (e.g. 2026-07-14) are inside the SQL window.
+     *
+     * @param array{searchTerm: string, exactMatch: bool, combinedFilters: array} $filter
+     */
+    private function resolveLookbackDays(array $filter, ?int $days = null): int
+    {
+        $days = $days ?? $this->entryDays;
+        $candidates = [];
+
+        if (($filter['searchTerm'] ?? '') !== '') {
+            $candidates[] = $filter['searchTerm'];
+        }
+        foreach ($filter['combinedFilters'] ?? [] as $extra) {
+            if (($extra['term'] ?? '') !== '') {
+                $candidates[] = $extra['term'];
+            }
+        }
+
+        $today = new DateTimeImmutable('today');
+        foreach ($candidates as $term) {
+            if (!preg_match('/\b(\d{4}-\d{2}-\d{2})\b/', $term, $match)) {
+                continue;
+            }
+            try {
+                $target = new DateTimeImmutable($match[1]);
+            } catch (Exception $e) {
+                continue;
+            }
+            if ($target > $today) {
+                continue;
+            }
+            $diff = (int)$today->diff($target)->days;
+            $days = max($days, $diff);
+        }
+
+        // Hard cap so a bad filter cannot scan unbounded history.
+        return max(1, min(90, $days));
     }
 
     /**

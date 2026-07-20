@@ -21,7 +21,7 @@ try {
     if ($day !== '') {
         $result = $repo->getHourlyTimeline($day, $filter);
     } else {
-        $days = max(1, min(30, (int)($_GET['days'] ?? 7)));
+        $days = max(1, min(90, (int)($_GET['days'] ?? AuditRepository::WINDOW_DAYS)));
         $result = $repo->getTimeline($filter, $days);
     }
 

@@ -70,15 +70,21 @@ document.addEventListener("DOMContentLoaded", function () {
     eventsTimeChart.update({ duration: 650, easing: "easeOutCubic" });
   }
 
+  function windowDays() {
+    const fromBootstrap = Number(window.UAD?.bootstrap?.windowDays);
+    return Number.isFinite(fromBootstrap) && fromBootstrap > 0 ? fromBootstrap : 7;
+  }
+
   function dailyFromBootstrap() {
     currentMode = "day";
     selectedDay = null;
     if (backBtn) backBtn.hidden = true;
 
+    const span = windowDays();
     const today = new Date();
     const labels = [];
     const values = [];
-    for (let i = 7; i >= 0; i--) {
+    for (let i = span; i >= 0; i--) {
       const date = new Date(today);
       date.setDate(today.getDate() - i);
       const label = localYmd(date);
@@ -87,7 +93,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     const todayLabel = localYmd(today);
     const pointColors = labels.map((label) => (label === todayLabel ? palette.today : palette.point));
-    setChartData(labels, values, "Audit events (last 8 days)", "Date", pointColors);
+    setChartData(labels, values, `Audit events (last ${span + 1} days)`, "Date", pointColors);
   }
 
   async function fetchTimeline(extra = {}) {
@@ -125,7 +131,8 @@ document.addEventListener("DOMContentLoaded", function () {
     selectedDay = null;
     if (backBtn) backBtn.hidden = true;
     try {
-      const data = await fetchTimeline({ days: "7" });
+      const span = windowDays();
+      const data = await fetchTimeline({ days: String(span) });
       const todayLabel = localYmd(new Date());
       const pointColors = data.labels.map((label) =>
         label === todayLabel ? palette.today : palette.point
@@ -133,7 +140,7 @@ document.addEventListener("DOMContentLoaded", function () {
       setChartData(
         data.labels,
         data.values,
-        hasFilter() ? "Audit events (filtered)" : "Audit events (last 8 days)",
+        hasFilter() ? "Audit events (filtered)" : `Audit events (last ${span + 1} days)`,
         "Date",
         pointColors
       );
@@ -160,10 +167,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
+  const span = windowDays();
   const labels = [];
   const values = [];
   const today = new Date();
-  for (let i = 7; i >= 0; i--) {
+  for (let i = span; i >= 0; i--) {
     const date = new Date(today);
     date.setDate(today.getDate() - i);
     const label = localYmd(date);
@@ -182,7 +190,7 @@ document.addEventListener("DOMContentLoaded", function () {
         labels,
         datasets: [
           {
-            label: "Audit events (last 8 days)",
+            label: `Audit events (last ${span + 1} days)`,
             data: values,
             borderColor: palette.line,
             backgroundColor: palette.fill,
