@@ -1,11 +1,12 @@
 :root {
-  --ink: #142028;
-  --ink-soft: #3d4f5a;
-  --paper: #e8ece9;
+  --ink: #1b2430;
+  --ink-soft: #4a5568;
+  --paper: #eef1f5;
   --surface: #ffffff;
-  --line: #c7d0cb;
-  --accent: #0f6e64;
-  --accent-soft: #d7ebe7;
+  --line: #d7dee8;
+  --accent: #1f5f8b;
+  --accent-soft: #e7f0f7;
+  --accent-deep: #164863;
   --font: "IBM Plex Sans", "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
 }
@@ -14,12 +15,8 @@ body {
   margin: 0;
   font-family: var(--font);
   color: var(--ink);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(232, 236, 233, 0.25)),
-    linear-gradient(rgba(20, 32, 40, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(20, 32, 40, 0.035) 1px, transparent 1px);
-  background-color: var(--paper);
-  background-size: auto, 28px 28px, 28px 28px;
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
 }
 
 .container {
@@ -27,8 +24,8 @@ body {
 }
 
 h1 {
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   color: var(--ink);
 }
 
@@ -42,7 +39,7 @@ h1 {
 
 .alert-info {
   background: var(--accent-soft);
-  border: 1px solid #b7d7d1;
+  border: 1px solid #c5d7e7;
   color: var(--ink);
 }
 
@@ -59,13 +56,13 @@ h1 {
 }
 
 .card-header.bg-info {
-  background: var(--ink) !important;
-  border-color: var(--ink);
+  background: var(--accent-deep) !important;
+  border-color: var(--accent-deep);
 }
 
 .btn-outline-primary {
   border-color: var(--accent);
-  color: var(--accent-deep, var(--accent));
+  color: var(--accent-deep);
 }
 
 .btn-outline-primary:hover {
@@ -77,4 +74,7 @@ h1 {
 code {
   font-family: var(--mono);
   font-size: 0.9em;
+  background: #f3f6fa;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
 }

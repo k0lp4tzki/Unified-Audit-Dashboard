@@ -17,10 +17,10 @@ document.addEventListener("DOMContentLoaded", function () {
   if (!chartCanvas || typeof Chart === "undefined") return;
 
   const palette = {
-    line: "#0f6e64",
-    fill: "rgba(15, 110, 100, 0.12)",
-    today: "#a33b3b",
-    point: "#0f6e64",
+    line: "#1f5f8b",
+    fill: "rgba(31, 95, 139, 0.12)",
+    today: "#b42318",
+    point: "#1f5f8b",
   };
 
   function localYmd(date) {
@@ -209,19 +209,19 @@ document.addEventListener("DOMContentLoaded", function () {
         animation: { duration: 900, easing: "easeOutQuart" },
         scales: {
           x: {
-            title: { display: true, text: "Date", color: "#3d4f5a" },
-            ticks: { autoSkip: false, color: "#3d4f5a" },
-            grid: { color: "rgba(20,32,40,0.06)" },
+            title: { display: true, text: "Date", color: "#4a5568" },
+            ticks: { autoSkip: false, color: "#4a5568" },
+            grid: { color: "rgba(27,36,48,0.06)" },
           },
           y: {
-            title: { display: true, text: "Events", color: "#3d4f5a" },
-            ticks: { color: "#3d4f5a", precision: 0 },
-            grid: { color: "rgba(20,32,40,0.06)" },
+            title: { display: true, text: "Events", color: "#4a5568" },
+            ticks: { color: "#4a5568", precision: 0 },
+            grid: { color: "rgba(27,36,48,0.06)" },
             beginAtZero: true,
           },
         },
         plugins: {
-          legend: { labels: { color: "#142028" } },
+          legend: { labels: { color: "#1b2430" } },
           tooltip: {
             callbacks: {
               title: (items) => items[0]?.label || "",

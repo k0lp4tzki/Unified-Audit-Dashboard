@@ -3,7 +3,7 @@
  */
 document.addEventListener("DOMContentLoaded", function () {
   let activeFilter = null;
-  const colors = ["#0f6e64", "#2f5d8c", "#b8860b", "#8a4b2e", "#4a6670", "#5c7a6e"];
+  const colors = ["#1f5f8b", "#3d7ea6", "#5b8def", "#6b7c93", "#c0923a", "#8a6a4b"];
 
   function emptyChart(canvasId) {
     const canvas = document.getElementById(canvasId);
@@ -27,7 +27,7 @@ document.addEventListener("DOMContentLoaded", function () {
           {
             data,
             backgroundColor: colors.slice(0, data.length),
-            borderColor: "#f5f7f5",
+            borderColor: "#ffffff",
             borderWidth: 2,
           },
         ],
@@ -40,7 +40,7 @@ document.addEventListener("DOMContentLoaded", function () {
             labels: {
               boxWidth: 10,
               font: { size: 10, family: "IBM Plex Sans" },
-              color: "#3d4f5a",
+              color: "#4a5568",
             },
           },
         },
