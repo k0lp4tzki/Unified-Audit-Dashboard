@@ -21,7 +21,7 @@ $bootstrap = $repo->getDashboardBootstrap();
 // Back-compat variables used by older templates
 $auditResults = ['AUDIT_COUNT' => $bootstrap['counts']['total']];
 $todayEntries = array_fill(0, $bootstrap['counts']['today'], null); // count-compatible only
-$recentEntries = []; // intentionally empty — load via api/entries.php
+$recentEntries = []; // intentionally empty — load via fetch_entries.php
 $eventsByHour = $bootstrap['eventsByHour'];
 $actionCounts = $bootstrap['pie']['actions'];
 $dbUserCounts = $bootstrap['pie']['users'];

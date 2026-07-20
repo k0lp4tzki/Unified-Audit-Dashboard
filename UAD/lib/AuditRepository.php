@@ -123,34 +123,45 @@ final class AuditRepository
         $page = max(1, $page);
         $perPage = min(100, max(10, $perPage));
         $offset = ($page - 1) * $perPage;
+        // ROWNUM upper bound is exclusive end index (offset + page size).
+        $rowMax = $offset + $perPage;
 
         [$whereSql, $params] = $this->buildEntryWhere($filter);
 
-        $countSql = "SELECT COUNT(*) AS TOTAL FROM DASHBOARD WHERE {$whereSql}";
+        $countSql = "SELECT COUNT(*) AS TOTAL_COUNT FROM DASHBOARD WHERE {$whereSql}";
         $countStmt = uad_execute($this->connection, $countSql, $params);
         $countRow = oci_fetch_assoc($countStmt);
-        $total = (int)($countRow['TOTAL'] ?? 0);
+        $total = (int)($countRow['TOTAL_COUNT'] ?? 0);
         oci_free_statement($countStmt);
 
-        // OFFSET/FETCH values are integers only (safe to inline after casting).
+        // Classic ROWNUM paging — widely compatible (avoids OFFSET quirks / older clients).
         $dataSql = "
-            SELECT
-                os_username,
-                userhost,
-                dbusername,
-                action_name,
-                return_code,
-                client_program_name,
-                os_process,
-                system_privilege_used,
-                current_user,
-                unified_audit_policies,
-                TO_CHAR(event_timestamp, 'YYYY-MM-DD HH24:MI:SS') AS event_timestamp,
-                source_database
-            FROM DASHBOARD
-            WHERE {$whereSql}
-            ORDER BY event_timestamp DESC
-            OFFSET {$offset} ROWS FETCH NEXT {$perPage} ROWS ONLY
+            SELECT *
+            FROM (
+                SELECT
+                    inner_q.*,
+                    ROWNUM AS rnum
+                FROM (
+                    SELECT
+                        os_username,
+                        userhost,
+                        dbusername,
+                        action_name,
+                        return_code,
+                        client_program_name,
+                        os_process,
+                        system_privilege_used,
+                        \"CURRENT_USER\" AS current_user_value,
+                        unified_audit_policies,
+                        TO_CHAR(event_timestamp, 'YYYY-MM-DD HH24:MI:SS') AS event_timestamp_value,
+                        source_database
+                    FROM DASHBOARD
+                    WHERE {$whereSql}
+                    ORDER BY event_timestamp DESC
+                ) inner_q
+                WHERE ROWNUM <= {$rowMax}
+            )
+            WHERE rnum > {$offset}
         ";
 
         $stmt = uad_execute($this->connection, $dataSql, $params);
@@ -418,8 +429,12 @@ final class AuditRepository
             $param = 'f' . $index;
             $index++;
 
+            $lower = function_exists('mb_strtolower')
+                ? mb_strtolower($normalized)
+                : strtolower($normalized);
+
             if ($termDef['exact']) {
-                $params[$param] = mb_strtolower($normalized);
+                $params[$param] = $lower;
                 $clauses[] = "(
                     LOWER(os_username) = :{$param}
                     OR LOWER(userhost) = :{$param}
@@ -429,14 +444,14 @@ final class AuditRepository
                     OR LOWER(client_program_name) = :{$param}
                     OR LOWER(os_process) = :{$param}
                     OR LOWER(NVL(system_privilege_used, '')) = :{$param}
-                    OR LOWER(current_user) = :{$param}
+                    OR LOWER(\"CURRENT_USER\") = :{$param}
                     OR LOWER(NVL(unified_audit_policies, '')) = :{$param}
                     OR LOWER(source_database) = :{$param}
                     OR TO_CHAR(event_timestamp, 'YYYY-MM-DD HH24') = :{$param}
                     OR TO_CHAR(event_timestamp, 'YYYY-MM-DD') = :{$param}
                 )";
             } else {
-                $params[$param] = '%' . mb_strtolower($normalized) . '%';
+                $params[$param] = '%' . $lower . '%';
                 $clauses[] = "(
                     LOWER(os_username) LIKE :{$param}
                     OR LOWER(userhost) LIKE :{$param}
@@ -446,7 +461,7 @@ final class AuditRepository
                     OR LOWER(client_program_name) LIKE :{$param}
                     OR LOWER(os_process) LIKE :{$param}
                     OR LOWER(NVL(system_privilege_used, '')) LIKE :{$param}
-                    OR LOWER(current_user) LIKE :{$param}
+                    OR LOWER(\"CURRENT_USER\") LIKE :{$param}
                     OR LOWER(NVL(unified_audit_policies, '')) LIKE :{$param}
                     OR LOWER(source_database) LIKE :{$param}
                     OR TO_CHAR(event_timestamp, 'YYYY-MM-DD HH24:MI:SS') LIKE :{$param}
@@ -467,9 +482,9 @@ final class AuditRepository
      */
     private function normalizeEntry(array $row): array
     {
-        // OCI returns uppercase keys; expose a stable shape to the frontend.
+        // OCI returns uppercase keys; support both original and aliased names.
         return [
-            'EVENT_TIMESTAMP' => $row['EVENT_TIMESTAMP'] ?? '',
+            'EVENT_TIMESTAMP' => $row['EVENT_TIMESTAMP_VALUE'] ?? $row['EVENT_TIMESTAMP'] ?? '',
             'OS_USERNAME' => $row['OS_USERNAME'] ?? '',
             'USERHOST' => $row['USERHOST'] ?? '',
             'DBUSERNAME' => $row['DBUSERNAME'] ?? '',
@@ -478,7 +493,7 @@ final class AuditRepository
             'CLIENT_PROGRAM_NAME' => $row['CLIENT_PROGRAM_NAME'] ?? '',
             'OS_PROCESS' => $row['OS_PROCESS'] ?? '',
             'SYSTEM_PRIVILEGE_USED' => $row['SYSTEM_PRIVILEGE_USED'] ?? '',
-            'CURRENT_USER' => $row['CURRENT_USER'] ?? '',
+            'CURRENT_USER' => $row['CURRENT_USER_VALUE'] ?? $row['CURRENT_USER'] ?? '',
             'UNIFIED_AUDIT_POLICIES' => $row['UNIFIED_AUDIT_POLICIES'] ?? '',
             'SOURCE_DATABASE' => $row['SOURCE_DATABASE'] ?? '',
         ];

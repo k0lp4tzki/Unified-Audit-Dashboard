@@ -1,5 +1,5 @@
 /**
- * Line chart — daily view, hourly drill-down, filter-aware via api/timeline.php
+ * Line chart — daily view, hourly drill-down, filter-aware via fetch_timeline.php
  */
 document.addEventListener("DOMContentLoaded", function () {
   let currentMode = "day";

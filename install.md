@@ -122,11 +122,10 @@ Verify that oci_connect() or new PDO('oci:...') successfully connects to your Or
 ## Architecture note (rewrite branch)
 Table data is no longer dumped into the HTML page. The browser loads pages from:
 
-- `UAD/api/entries.php` — paginated + filtered rows
-- `UAD/api/timeline.php` — line-chart aggregates
-- `UAD/api/bootstrap.php` — optional JSON for counts/charts
+- `UAD/fetch_entries.php` — paginated + filtered rows
+- `UAD/fetch_timeline.php` — line-chart aggregates
 
-Ensure your Apache/PHP setup allows requests to the `UAD/api/` directory. 
+These sit next to `fetch_session.php` on purpose (some environments proxy/reserve `/api/*`). 
         
 
 

@@ -32,7 +32,7 @@ try {
 
 // Legacy ajax query param → new entries API
 if (isset($_GET['ajax'])) {
-    header('Location: api/entries.php?' . http_build_query([
+    header('Location: fetch_entries.php?' . http_build_query([
         'page' => $_GET['page'] ?? 1,
         'per_page' => $_GET['per_page'] ?? 25,
         'q' => $_GET['q'] ?? '',

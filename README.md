@@ -14,8 +14,8 @@ The previous version loaded **all** recent failed-audit rows into PHP arrays, em
 
 The rewrite:
 - loads only **aggregates** (counts, pie charts, hourly series) on first paint
-- fetches table rows via **`api/entries.php`** with **server-side paging + filtering**
-- refreshes the line chart via **`api/timeline.php`** using the same filter
+- fetches table rows via **`fetch_entries.php`** with **server-side paging + filtering**
+- refreshes the line chart via **`fetch_timeline.php`** using the same filter
 
 ### Kept features
 - Failed-audit table with click-to-filter cells
@@ -36,9 +36,8 @@ Ops-console look: IBM Plex Sans/Mono, slate + teal palette, light grid backgroun
 |:---|:---|
 | `UAD/lib/AuditRepository.php` | Oracle queries (paging, filters, aggregates) |
 | `UAD/lib/bootstrap.php` | Connection + JSON helpers |
-| `UAD/api/entries.php` | Paginated / filtered events |
-| `UAD/api/timeline.php` | Line-chart series (daily / hourly) |
-| `UAD/api/bootstrap.php` | Optional JSON bootstrap for counts/charts |
+| `UAD/fetch_entries.php` | Paginated / filtered events |
+| `UAD/fetch_timeline.php` | Line-chart series (daily / hourly) |
 | `UAD/scripts/filterTable.js` | Filter UI (combine, save, columns) |
 | `UAD/scripts/main.js` | Table rendering + API paging |
 | `UAD/scripts/linechart.js` | Timeline chart |

@@ -1,5 +1,5 @@
 /**
- * Table + pagination — server-side paging via api/entries.php
+ * Table + pagination — server-side paging via fetch_entries.php
  */
 document.addEventListener("DOMContentLoaded", function () {
   const tableBody = document.getElementById("auditTableBody");
@@ -57,12 +57,16 @@ document.addEventListener("DOMContentLoaded", function () {
       const response = await fetch(`${window.UAD.api.entries}?${params.toString()}`, {
         headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
       });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const payload = await response.json();
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch (_parseErr) {
+        throw new Error("HTTP " + response.status + " (non-JSON response)");
+      }
       if (requestId !== window._entriesRequestId) return;
 
-      if (payload.status !== "success") {
-        throw new Error(payload.message || "Unexpected API response");
+      if (!response.ok || payload.status !== "success") {
+        throw new Error(payload.message || "HTTP " + response.status);
       }
 
       const data = payload.data;
@@ -82,7 +86,8 @@ document.addEventListener("DOMContentLoaded", function () {
     } catch (err) {
       console.error("Failed to load entries", err);
       if (requestId !== window._entriesRequestId) return;
-      tableBody.innerHTML = `<tr><td colspan="12" class="empty-state">Could not load audit events.</td></tr>`;
+      const detail = err && err.message ? err.message : "unknown error";
+      tableBody.innerHTML = `<tr><td colspan="12" class="empty-state">Could not load audit events.<br><small>${detail.replace(/[<>&]/g, "")}</small></td></tr>`;
       if (resultMeta) resultMeta.textContent = "Load failed";
     } finally {
       if (requestId === window._entriesRequestId) setLoading(false);
